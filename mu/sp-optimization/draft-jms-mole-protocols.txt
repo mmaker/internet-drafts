@@ -5,10 +5,10 @@
 Network Working Group                                     S. Schlesinger
 Internet-Draft                                                Google LLC
 Intended status: Informational                                D. Jackson
-Expires: 1 May 2027                                              Mozilla
+Expires: 1 June 2027                                             Mozilla
                                                               T. Meunier
                                                               Cloudflare
-                                                         28 October 2026
+                                                        28 November 2026
 
 
                              MOLE Protocols
@@ -52,7 +52,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 1 May 2027.
+   This Internet-Draft will expire on 1 June 2027.
 
 Copyright Notice
 
@@ -121,6 +121,7 @@ Table of Contents
      10.2.  Informative References
    Appendix A.  Example
    Acknowledgments
+   Changelog
    Authors' Addresses
 
 1.  Introduction
@@ -134,10 +135,8 @@ Table of Contents
 
    It defines two endorsement protocols and two credential protocols.
    Each is identified by a type value from a registry established in
-   this document (Section 9).  The HTTP carriage of challenges,
-   requests, redemptions, and presentations is defined by
-   [HTTP-TRANSPORT].  This document defines the messages and their
-   processing rules.
+   this document (Section 9).  This document defines the messages and
+   their processing rules.
 
    TODO: the protocols below reflect our current understanding of how
    MOLE may work, and showcase agility.  They are not final.  Some may
@@ -176,7 +175,10 @@ Table of Contents
    shortest encoding.  A recipient MUST reject a non-shortest length or
    trailing bytes.  All constants are in network byte order.
 
-   This document uses the following terms for protocol actions:
+   This document uses the following terms:
+
+   Endorsement:  A cryptographic object granted by an Anchor to a Client
+      ([ARCHITECTURE]).
 
    Grant:  An Anchor gives a Client an Endorsement.
 
@@ -215,23 +217,11 @@ Table of Contents
    on the wire.  Endorsement type 0x0001 means that no Endorsement is
    required.
 
-   These canonical Challenge encodings are hash inputs, not HTTP payload
-   wrappers.  Both parties reconstruct them from the selected type and
-   decoded type-specific payload, preserving the cryptographic
-   transcripts:
-
-   struct {
-     uint16 endorsement_type;
-     opaque challenge<V>;      /* RedemptionChallenge */
-   } ModeratorChallenge;
-
-   struct {
-     uint16 credential_type;
-     opaque challenge<V>;      /* type-specific Challenge */
-   } CredentialChallenge;
-
-   Hashes cover these bytes, never HTTP parameter names, quoting, or
-   base64url text.
+   A Moderator Challenge has no payload wrapper.  The HTTP challenge
+   parameter identifies the endorsement or credential type, and the
+   decoded payload is the type-specific Challenge.  Hashes cover those
+   decoded octets, never HTTP parameter names, quoting, or base64url
+   text.
 
 3.2.  Greasing
 
@@ -271,10 +261,10 @@ Table of Contents
    and Context are therefore not interchangeable terms.
 
    Each credential protocol defines the contents of its type-specific
-   CredentialChallenge body.  Endorsement protocols use the common
-   Challenge in Section 4.1.  For a new operation, a Moderator MUST be
-   able to verify, from retained state or by recomputing the Challenge,
-   that a response uses a Challenge it issued and that remains valid.  A
+   Challenge.  Endorsement protocols use the common Challenge in
+   Section 4.1.  For a new operation, a Moderator MUST be able to
+   verify, from retained state or by recomputing the Challenge, that a
+   response uses a Challenge it issued and that remains valid.  A
    credential protocol can return an already accepted result after its
    Challenge expires, without authorizing a new operation
    (Section 5.2.5).
@@ -308,24 +298,15 @@ Table of Contents
 
                  Figure 1: Endorsement grant and redemption
 
-   Exchanges with the Anchor are HTTP POST requests carrying the type-
-   specific grant messages directly, as specified in [HTTP-TRANSPORT].
    The endorsement type determines how many exchanges are needed and the
    message at each step.
-
-   The Anchor returns 200 (OK) with the response media type only when it
-   produced a complete grant response.  A Client MUST reject a non-
-   success status, an unexpected media type, a response whose type
-   differs from its request, trailing bytes, or malformed type-specific
-   content.  Clients MUST NOT automatically redirect a grant POST
-   carrying protocol state.
 
    Every endorsement protocol defines a Redemption structure, sent with
    the issuance request in Redeem & Issue (Section 5).
 
 4.1.  Redemption Challenge Binding
 
-   The type-specific body of ModeratorChallenge is:
+   The Moderator Challenge for a redemption is:
 
    struct {
      opaque redemption_context[32];
@@ -350,10 +331,9 @@ Table of Contents
 
    The values are defined as follows:
 
-   *  moderator_challenge is the canonical ModeratorChallenge
-      reconstructed from the selected endorsement type and decoded
-      challenge payload (Section 3).  It is not required to contain an
-      origin.
+   *  moderator_challenge is the encoded RedemptionChallenge, as decoded
+      from the Moderator Challenge payload (Section 3).  It is not
+      required to contain an origin.
 
    *  challenge_digest is the 32-octet SHA-256 digest of
       moderator_challenge.  It is not computed over a base64url or other
@@ -361,14 +341,14 @@ Table of Contents
 
    challenge_digest enters the Fiat-Shamir transcript in both EC-IHAT
    and Longfellow, but is not a Longfellow circuit public input.  A
-   redemption created for one ModeratorChallenge does not verify under
+   redemption created for one RedemptionChallenge does not verify under
    another, so a Moderator that accepts only the redemption_context it
    constructs rejects a redemption made under another Moderator's
    challenge.  This does not stop a Moderator that relays another
    Moderator's challenge to the Client.
 
    The Challenge algorithm and ChallengeMessage in EC-IHAT issuance are
-   defined by [EC-IHAT] and are unrelated to a ModeratorChallenge.
+   defined by [EC-IHAT] and are unrelated to a RedemptionChallenge.
 
 4.2.  Abstract Endorsement API
 
@@ -521,26 +501,22 @@ Table of Contents
 
 4.4.3.  Redemption
 
-   The type-specific Redemption payload is the encoding of Redemption in
-   [EC-IHAT].  RedeemRequest derives challenge_digest as in Section 4.1
-   and calls Redeem(anchor_set, index, endorsement, ctx_iss, ctx_red,
-   challenge_digest).  The Client uses the Moderator's accepted Anchor
-   set for the ctx_iss its Endorsement was issued under (Section 6).
-   index is the position of the entry whose key equals the issuing pkA.
-   The Client fails if no set has that ctx_iss or the set omits its
-   Anchor.
+   The payload encodes an [EC-IHAT] Redemption.  For the Endorsement's
+   ctx_iss (Section 6), the Client validates the Moderator's policy and
+   rows with VerifyPolicy and finds the issuing pkA at index.  It fails
+   if the policy or key is missing.  RedeemRequest derives
+   challenge_digest (Section 4.1) and calls Redeem(policy, rows, index,
+   endorsement, ctx_iss, ctx_red, challenge_digest).
 
-   The Redemption does not carry ctx_iss.  FinalizeRedeem checks that
-   the Moderator Challenge is accepted.  Then, for each accepted Anchor
-   set until one succeeds, it decodes the payload against that set,
-   since the decoding depends on its size, and calls
-   VerifyRedemption(anchor_set, redemption, ctx_iss, ctx_red,
-   challenge_digest).  It returns {nf}, scoped to the matching ctx_iss
-   in the Moderator's store, or INVALID if decoding or verification
-   fails under every set.  The common replay protection rules apply
-   before Credential issuance.  The same nf is exposed on repeated
-   redemptions, including across Moderators; the scheme does not enforce
-   global single use.
+   Redemption omits ctx_iss.  After accepting the Moderator Challenge,
+   FinalizeRedeem decodes the payload once and calls VerifyRedemption(x,
+   policy, redemption, ctx_iss, ctx_red, challenge_digest) for each
+   accepted policy with its key x until one verifies.  It returns {nf}
+   scoped to the matching ctx_iss, or INVALID on decoding failure or if
+   no policy verifies.  The common replay protection rules apply before
+   Credential issuance.  The same nf is exposed on repeated redemptions,
+   including across Moderators; the scheme does not enforce global
+   single use.
 
 4.5.  Longfellow
 
@@ -652,14 +628,14 @@ Table of Contents
    | Client |                             | Moderator |
    +---+----+                             +-----+-----+
        |                                        |
-       |<--------- ModeratorChallenge ----------+
+       |<-------- RedemptionChallenge ----------+
        +--- Redemption + IssuanceRequest ------>|  HTTP request
        |<---------- IssuanceResponse -----------+
    Finalize                                    |
        |                                        |
       ...                                       |
        |                                        |
-       |<-------- CredentialChallenge ----------+
+       |<-------------- Challenge --------------+
        +-------- PresentationAndUpdate -------->|
        |<-------------- Update? ----------------+
    Finalize                                    |
@@ -670,8 +646,7 @@ Table of Contents
    Redeem & Issue carries a redemption and an issuance request.  The
    Moderator runs the endorsement protocol's FinalizeRedeem before
    accepting issuance.  Presentation carries PresentationAndUpdate and
-   returns Update or a recorded NoUpdate decision.  [HTTP-TRANSPORT]
-   carries these payloads directly.
+   returns Update or a recorded NoUpdate decision.
 
    CredentialRequest names the pair of Redeem & Issue payloads: the
    endorsement type and its Redemption, and the credential type and its
@@ -772,14 +747,15 @@ FinalizeUpdate(presentation_state, update, configuration)
 
    An EC-ACT Credential, specified in [EC-ACT], carries a hidden
    _balance_ c, a number of credits.  The Moderator issues a Credential
-   with an initial balance of its choosing.  A presentation _spends_ a
-   public amount s, proving that the balance covers it, and may accept a
-   _top-up_ of at most a that the challenge offers.  In the same
-   exchange the Moderator issues a _refund_ message with a return amount
-   t of its choosing, with 0 <= t <= s + a.  The Client finalizes this
-   message into a fresh Credential with balance c - s + t.  The
-   presentation reveals s, a, and a single-use nullifier; the balance is
-   hidden beyond the public amounts and predicates (Section 7.1).
+   with an initial balance of its choosing.  A presentation spends a
+   public spend_amount (s), proving that the balance covers it, and may
+   accept a top-up of at most max_top_up (a) that the challenge offers.
+   In the same exchange the Moderator issues a _refund_ message with a
+   return_amount (t) of its choosing, with 0 <= t <= s + a.  The Client
+   finalizes this message into a fresh Credential with balance c - s +
+   t.  The presentation reveals s, a, and a single-use nullifier; the
+   balance is hidden beyond the public amounts and predicates
+   (Section 7.1).
 
    A Credential is invalid once spent, and its replacement exists only
    once the Moderator has answered, so one Credential supports one
@@ -829,8 +805,7 @@ FinalizeUpdate(presentation_state, update, configuration)
    returns ACCEPTED_WITH_UPDATE with a refund, and ACCEPTED_NO_UPDATE
    when the Moderator declines to refund.  For a retry answered from a
    record (Section 5.2.5), it returns the recorded result with fresh
-   false.  The EC-ACT response rules in [HTTP-TRANSPORT] define the HTTP
-   status and Mole-Credential header for each outcome.
+   false.
 
 5.2.1.  Configuration
 
@@ -844,7 +819,8 @@ FinalizeUpdate(presentation_state, update, configuration)
       P256-SHA256.
 
    Balance Width  L, fixed for the lifetime of the key and credential
-      context ([EC-ACT]).
+      context ([EC-ACT]).  Balances and amounts are integers in [0,
+      2^L).  For example, L = 8 permits values from 0 to 255.
 
    Credential Context  credential_context, an opaque byte string of at
       most 2^16 - 2 bytes that names the epoch or policy that
@@ -859,13 +835,16 @@ FinalizeUpdate(presentation_state, update, configuration)
    ctx_cred = credential_context || I2OSP(L, 1)
 
    which includes L as [EC-ACT] recommends.  A Moderator expires every
-   outstanding Credential under a key by publishing a new
+   outstanding Credential under a key by retiring its
    credential_context, without changing the key.  A refund is issued
    under the context of the spent Credential, so balances do not carry
-   over to a new context.  A Moderator SHOULD announce the successor
-   context and a grace period before expiry.  Clients obtain Credentials
-   under the new context through Redeem & Issue; this document does not
-   specify balance migration.
+   over to a new context.  Moderators can accept old and new credential
+   contexts during a transition period to ensure a seamless transition
+   across clients.  Dropping support for an old credential context also
+   drops support for clients which have not discovered the new
+   credential context.  Clients obtain Credentials under the new context
+   through Redeem & Issue; this document does not specify balance
+   migration.
 
    A Moderator MAY have several active keys, for instance during a
    rotation.  It MUST ensure that no two active keys share a
@@ -928,23 +907,23 @@ FinalizeUpdate(presentation_state, update, configuration)
    accepts, and the scope of the authorization it asks for:
 
    struct {
-     uint64 s;
-     uint64 a;
+     uint64 spend_amount;
+     uint64 max_top_up;
      opaque credential_context<V>;
      opaque request_context<V>;
    } Challenge;
 
-   s is the amount to spend and is the Predicate of [ARCHITECTURE]: a
-   presentation succeeds only if the balance is at least s. a is the
-   largest top-up the Moderator offers in this presentation, 0 if none.
-   A challenge with s = a = 0 asks for a refresh, which replaces the
-   nullifier and leaves the balance unchanged, since t <= s + a = 0.  A
-   Moderator that wants to lower balances challenges with s > 0 and
+   spend_amount is the Predicate of [ARCHITECTURE]: a presentation
+   succeeds only if the balance is at least spend_amount. max_top_up is
+   the largest top-up the Moderator offers in this presentation, 0 if
+   none.  A challenge with s = a = 0 asks for a refresh, which replaces
+   the nullifier and leaves the balance unchanged, since t <= s + a = 0.
+   A Moderator that wants to lower balances challenges with s > 0 and
    returns t < s; one that wants to raise them offers a > 0.
    credential_context repeats the configured value, so that a Client can
    tell that its Credential has expired without refetching the
    configuration.  It is the challenge field that partitions cached
-   Credentials ([HTTP-TRANSPORT]).
+   Credentials.
 
 5.2.3.1.  Challenge Binding
 
@@ -952,9 +931,8 @@ FinalizeUpdate(presentation_state, update, configuration)
 
    ctx_spend = SHA-256(credential_challenge)
 
-   where credential_challenge is the canonical encoding of the
-   CredentialChallenge (Section 3), reconstructed with its
-   credential_type and the length-prefixed EC-ACT Challenge.  The Client
+   where credential_challenge is the encoded EC-ACT Challenge, as
+   decoded from the Moderator Challenge payload (Section 3).  The Client
    hashes those octets, not their base64url encoding.  This digest is
    separate from the redemption digest of Section 4.1.
 
@@ -991,9 +969,9 @@ FinalizeUpdate(presentation_state, update, configuration)
 
    A Client that holds no Usable Credential (Section 5.2.4) for this
    Moderator under the challenged credential_context, or whose
-   Credential ProveSpend would reject for the challenged s and a, does
-   not present.  It runs Redeem & Issue, first obtaining an Endorsement
-   if the Moderator requires one (Section 4).
+   Credential ProveSpend would reject for the challenged spend_amount
+   and max_top_up, does not present.  It runs Redeem & Issue, first
+   obtaining an Endorsement if the Moderator requires one (Section 4).
 
    Otherwise the Client computes ctx_spend, runs ProveSpend(credential,
    ctx_cred, s, a, ctx_spend), stores the returned state and the
@@ -1027,8 +1005,8 @@ FinalizeUpdate(presentation_state, update, configuration)
 
    2.  It determines the challenge (Section 5.2.3.1), and checks that
        its credential_context is accepted for that key and that spend.s
-       and spend.a equal its s and a.  It rejects the presentation if
-       any check fails.
+       and spend.a equal its spend_amount and max_top_up.  It rejects
+       the presentation if any check fails.
 
    3.  It runs VerifySpend(skM, ctx_cred, ctx_spend, spend), decides
        under its policy whether to refund and, if so, the return amount
@@ -1048,7 +1026,7 @@ FinalizeUpdate(presentation_state, update, configuration)
        the recorded credential result as an Update: the refund, or, for
        NoUpdate, an absent update, which leaves the Client without a
        replacement.  The Moderator MUST include this result even when
-       the protected operation fails ([HTTP-TRANSPORT]).
+       the protected operation fails.
 
    Spending credits authorizes one attempt of the protected operation.
    A failure after step 3 can charge the Client without completing step
@@ -1125,12 +1103,11 @@ FinalizeUpdate(presentation_state, update, configuration)
 
    *  For a recorded NoUpdate, the Moderator returns an absent update.
 
-   The recovery handle ([HTTP-TRANSPORT]) is key_id ||
-   SerializeScalar(spend.k) || SHA-256(PresentationAndUpdate).
+   The recovery handle is key_id || SerializeScalar(spend.k) || SHA-
+   256(PresentationAndUpdate).
 
    The Moderator MUST NOT authorize another operation for a recorded
-   nullifier, and MUST NOT change a recorded decision.  HTTP status
-   codes for recovery and retries are specified in [HTTP-TRANSPORT].
+   nullifier, and MUST NOT change a recorded decision.
 
    Once recovery ends, a retry is rejected, and the Client MUST discard
    the spend state.  To continue, it runs Redeem & Issue.  The Moderator
@@ -1195,11 +1172,10 @@ FinalizeUpdate(presentation_state, update, configuration)
    under.  Initial issuance and replacements use the TokenChallenge of
    the issuance key.
 
-   The type-specific body of CredentialChallenge is the issuance key's
-   TokenChallenge.  A Client MUST reject a CredentialChallenge whose
-   TokenChallenge differs from it.  The Client presents a token issued
-   under any accepted key, and builds token_request under the issuance
-   key.
+   The type-specific Challenge is the issuance key's TokenChallenge.  A
+   Client MUST reject a Challenge that differs from it.  The Client
+   presents a token issued under any accepted key, and builds
+   token_request under the issuance key.
 
    TokenChallenge is fixed when the token is issued, before the
    operation in which it is presented.  It MUST be the same for every
@@ -1255,8 +1231,8 @@ FinalizeUpdate(presentation_state, update, configuration)
    rejects the request.  Once the result expires, the retained nonce
    still prevents another acceptance.
 
-   The recovery handle ([HTTP-TRANSPORT]) is token.token_key_id ||
-   token.nonce || SHA-256(PresentationAndUpdate).
+   The recovery handle is token.token_key_id || token.nonce || SHA-
+   256(PresentationAndUpdate).
 
 5.3.4.  Limitations
 
@@ -1287,7 +1263,8 @@ FinalizeUpdate(presentation_state, update, configuration)
          "endorsement-type": 2,
          "ciphersuite": "P256-SHA256",
          "issuance-epoch": "MjAyNi0xMA",
-         "anchor-set": ["A8mT...", "Ao3L..."]
+         "anchor-policy": "CW1vZGVy...",
+         "anchor-rows": ["A8mT...", "Ao3L..."]
        }
      ],
      "credential-keys": [
@@ -1329,7 +1306,8 @@ FinalizeUpdate(presentation_state, update, configuration)
      "endorsement-type": 2,            ; EC-IHAT
      "ciphersuite": tstr,
      "issuance-epoch": bstr,           ; ctx_iss
-     "anchor-set": [+ bstr],           ; SerializeElement(pkA), in order
+     "anchor-policy": bstr,            ; Policy
+     "anchor-rows": [+ bstr],          ; Row, in Anchor Set order
      * tstr => any
    }
 
@@ -1358,11 +1336,13 @@ FinalizeUpdate(presentation_state, update, configuration)
    the sockets.  A Client ignores unknown members and skips entries of
    unknown types.
 
-   endorsements lists the endorsement types the Moderator accepts.  A
-   EC-IHAT entry is one accepted Anchor set, with the ctx_iss shared by
-   all its Anchors.  A Moderator accepting several epochs publishes one
-   entry per epoch.  Order within anchor-set matters: EC-IHAT proof
-   branches match Anchors by position.
+   endorsements lists the types the Moderator accepts.  Each EC-IHAT
+   entry publishes one epoch's policy and rows in Anchor Set order
+   ([EC-IHAT]).  All Anchors in the entry share ctx_iss.  The Client
+   checks the policy's validity interval before redemption.
+
+   TODO: specify the Anchor key registration exchange, its registration
+   string, and the policy's moderator_id and epoch values.
 
    EC-ACT nullifiers MUST remain recorded while their credential context
    is accepted for their key.  A Moderator that publishes different
@@ -1371,6 +1351,9 @@ FinalizeUpdate(presentation_state, update, configuration)
    The serialization, for instance JSON or CBOR, is to be defined with
    the configuration's authentication and consistency checks.  In JSON,
    bstr values are unpadded base64url strings.
+
+   TODO: define how a Client discovers the configuration URI, and the
+   configuration media type, together with the serialization.
 
 7.  Privacy Considerations
 
@@ -1449,8 +1432,7 @@ FinalizeUpdate(presentation_state, update, configuration)
 
 8.  Security Considerations
 
-   All exchanges defined in this document and [HTTP-TRANSPORT] MUST be
-   carried over HTTPS.
+   All exchanges defined in this document MUST be carried over HTTPS.
 
    TODO.  The list to cover:
 
@@ -1493,10 +1475,10 @@ FinalizeUpdate(presentation_state, update, configuration)
       no longer accepted (Section 8).
 
    Amounts:  Step 2 of Section 5.2.3.2 requires spend.s and spend.a to
-      equal the challenge's s and a.  Accepting another s would let the
-      Client choose its charge, and accepting a larger a would let it
-      choose how far its balance may rise.  [EC-ACT] gives the range
-      checks that credit conservation needs.
+      equal the challenge's spend_amount and max_top_up.  Accepting
+      another s would let the Client choose its charge, and accepting a
+      larger a would let it choose how far its balance may rise.
+      [EC-ACT] gives the range checks that credit conservation needs.
 
    Credential sharing:  Copies of one Credential yield at most one fresh
       acceptance across all servers accepting the same key and
@@ -1689,9 +1671,9 @@ FinalizeUpdate(presentation_state, update, configuration)
                          Table 5: MOLE Media Types
 
    Both media types require a type parameter containing the four-digit
-   hexadecimal endorsement type defined by [HTTP-TRANSPORT].  Bodies are
-   the type-specific binary grant messages.  Duplicate or mismatched
-   type parameters are rejected.  Neither type has optional parameters
+   hexadecimal endorsement type value (Section 9).  Bodies are the type-
+   specific binary grant messages.  Duplicate or mismatched type
+   parameters are rejected.  Neither type has optional parameters
    defined here.
 
       *Editor note.* The final registry names and expert-review
@@ -1703,10 +1685,10 @@ FinalizeUpdate(presentation_state, update, configuration)
 
    [ARCHITECTURE]
               Schlesinger, S., Jackson, D., and T. Meunier, "Moderation
-              of unLinkable Endorsements (MoLE) Architecture", Work in
-              Progress, Internet-Draft, draft-jms-mole-architecture-00,
-              6 July 2026, <https://datatracker.ietf.org/doc/html/draft-
-              jms-mole-architecture-00>.
+              of unLinkable Endorsements (MOLE) Architecture", Work in
+              Progress, Internet-Draft, draft-jms-mole-architecture-01,
+              2 November 2026, <https://datatracker.ietf.org/doc/html/
+              draft-jms-mole-architecture-01>.
 
    [CDDL]     Birkholz, H., Vigano, C., and C. Bormann, "Concise Data
               Definition Language (CDDL): A Notational Convention to
@@ -1714,20 +1696,17 @@ FinalizeUpdate(presentation_state, update, configuration)
               JSON Data Structures", RFC 8610, DOI 10.17487/RFC8610,
               June 2019, <https://www.rfc-editor.org/rfc/rfc8610>.
 
-   [EC-ACT]   "EC-ACT: Anonymous Credit Tokens", n.d.,
-              <https://moderation-of-unlinkable-endorsements.github.io/
-              internet-drafts/draft-authors-mole-ec-act.html>.
+   [EC-ACT]   Schlesinger, S., Katz, J., and A. F. Faz-Hernandez, "EC-
+              ACT: Anonymous Credit Tokens", Work in Progress, Internet-
+              Draft, draft-schlesinger-mole-ec-act-00, 2 November 2026,
+              <https://datatracker.ietf.org/doc/html/draft-schlesinger-
+              mole-ec-act-00>.
 
-   [EC-IHAT]  "EC-IHAT: An Issuer-Hiding Anonymous Token", n.d.,
-              <https://moderation-of-unlinkable-endorsements.github.io/
-              internet-drafts/draft-authors-mole-ec-ihat.html>.
-
-   [HTTP-TRANSPORT]
-              Schlesinger, S., Jackson, D., and T. Meunier, "MoLE HTTP
-              Transport", Work in Progress, Internet-Draft, draft-jms-
-              mole-http-transport-00, 6 July 2026,
-              <https://datatracker.ietf.org/doc/html/draft-jms-mole-
-              http-transport-00>.
+   [EC-IHAT]  Schlesinger, S., Ladd, W., and D. I. Mohan, "EC-IHAT:
+              Issuer-Hiding Anonymous Tokens", Work in Progress,
+              Internet-Draft, draft-ladd-mole-ec-ihat-00, 2 November
+              2026, <https://datatracker.ietf.org/doc/html/draft-ladd-
+              mole-ec-ihat-00>.
 
    [IANA]     Cotton, M., Leiba, B., and T. Narten, "Guidelines for
               Writing an IANA Considerations Section in RFCs", BCP 26,
@@ -1805,13 +1784,13 @@ Appendix A.  Example
        +-- GrantChallenges -->|                 |
        |<--- GrantResponses --+                 |
    Finalize                   |                 |
-       |<---------- ModeratorChallenge ---------+
+       |<--------- RedemptionChallenge ---------+
        |   Redemption + IssuanceRequest         |
        +--------------------------------------->|
        |<---------------------------------------+
        |   IssuanceResponse                     |
    Finalize                   |                 |
-       |<--------- CredentialChallenge ---------+
+       |<------------ TokenChallenge -----------+
        |   PresentationAndUpdate                |
        +--------------------------------------->|
        |<---------------------------------------+
@@ -1822,24 +1801,47 @@ Appendix A.  Example
 
    The grant follows Section 4.4.  The Client finalizes each
    ResponseMessage in the GrantResponses into an Endorsement.  It uses
-   one of them here: it obtains a ModeratorChallenge, computes its
+   one of them here: it obtains a RedemptionChallenge, computes its
    digest, and sends the EC-IHAT Redemption with a Privacy Pass
    TokenRequest to the Redeem & Issue endpoint.
 
    The Moderator verifies the redemption and atomically records its
    nullifier before returning a TokenResponse.  The Client finalizes it
-   into a Credential.  On a later request, it obtains a
-   CredentialChallenge carrying the configured Privacy Pass
-   TokenChallenge and sends PresentationAndUpdate.
+   into a Credential.  On a later request, it obtains a Challenge
+   carrying the configured Privacy Pass TokenChallenge and sends
+   PresentationAndUpdate.
 
    A fresh acceptance authorizes one attempt of the protected operation.
    The response carries the recorded Update for a fresh token, or
    NoUpdate if the Moderator chose to consume the Credential.
-   [HTTP-TRANSPORT] defines the carriage of these exchanges.
 
 Acknowledgments
 
    TODO acknowledge.
+
+Changelog
+
+   draft-jms-mole-protocols-01
+
+   *  Move cryptographic constructions to separate EC-IHAT and EC-ACT
+      drafts.  Specify their protocol profiles, including batched EC-
+      IHAT grants.
+
+   *  Define endorsement and credential APIs, redemption challenge
+      binding, and the separation of Moderator Challenges from
+      cryptographic Contexts.
+
+   *  Carry type-specific payloads directly and make message encodings
+      independent of the HTTP transport draft.
+
+   *  Define atomic presentation processing, retained updates, and
+      recovery by handle without repeating the protected operation.
+
+   *  Add configuration schemas, key and context lifetimes, and replay
+      state requirements.
+
+   *  Remove Budget Privacy Pass and clarify the privacy and security
+      limitations of the remaining protocols.
 
 Authors' Addresses
 

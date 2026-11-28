@@ -5,10 +5,10 @@
 Network Working Group                                     S. Schlesinger
 Internet-Draft                                                Google LLC
 Intended status: Informational                                D. Jackson
-Expires: 1 May 2027                                              Mozilla
+Expires: 1 June 2027                                             Mozilla
                                                               T. Meunier
                                                               Cloudflare
-                                                         28 October 2026
+                                                        28 November 2026
 
 
                           MOLE HTTP Transport
@@ -55,7 +55,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 1 May 2027.
+   This Internet-Draft will expire on 1 June 2027.
 
 Copyright Notice
 
@@ -83,7 +83,8 @@ Table of Contents
      6.2.  Redeem & Issue
      6.3.  Presentation
      6.4.  Recovery
-     6.5.  Status Codes
+     6.5.  Signoff
+     6.6.  Status Codes
    7.  Security Considerations
    8.  IANA Considerations
      8.1.  Authentication Scheme
@@ -92,6 +93,7 @@ Table of Contents
      9.1.  Normative References
      9.2.  Informative References
    Acknowledgments
+   Changelog
    Authors' Addresses
 
 1.  Introduction
@@ -99,8 +101,8 @@ Table of Contents
    [PROTOCOLS] defines the MOLE messages.  This document carries them
    over HTTP.  Challenges and presentations use the Mole authentication
    scheme [HTTP].  Credential material returns in the Mole-Credential
-   response header.  Grant exchanges with an Anchor are HTTP POST
-   requests defined in [PROTOCOLS].
+   response header.  Grant exchanges with an Anchor are defined in
+   [PROTOCOLS].
 
 2.  Conventions and Definitions
 
@@ -247,14 +249,20 @@ Table of Contents
    type is application/mole-endorsement-request with a required type
    parameter using the same four-digit hexadecimal encoding.  The
    response uses application/mole-endorsement-response with the same
-   type.  The Client MUST reject a mismatched type.  There is no outer
-   EndorsementRequest or EndorsementResponse wrapper.  The first EC-IHAT
-   request carries a GrantRequest naming the number of Endorsements the
-   Client asks for ([PROTOCOLS]):
+   type.  There is no outer EndorsementRequest or EndorsementResponse
+   wrapper.  The first EC-IHAT request carries a GrantRequest naming the
+   number of Endorsements the Client asks for ([PROTOCOLS]):
 
    Content-Type: application/mole-endorsement-request; type=0002
 
    The criteria for granting are the Anchor's.
+
+   The Anchor returns 200 (OK) with the response media type only when it
+   produced a complete grant response.  A Client MUST reject a non-
+   success status, an unexpected media type, a response whose type
+   differs from its request, trailing bytes, or malformed type-specific
+   content.  Clients MUST NOT automatically redirect a grant POST
+   carrying protocol state.
 
 6.2.  Redeem & Issue
 
@@ -302,6 +310,17 @@ Table of Contents
    A Client that receives no Mole-Credential after sending a
    presentation keeps its pending state and MAY recover (Section 6.4).
 
+   A Moderator may indicate that it is holding the credential update for
+   future interactions.
+
+   Mole-Credential: held-for-update-0001="time"
+
+   A Client MAY submit a signoff request at any time before duration, or
+   a recovery request after.  A signoff request implies that the Client
+   expects a new challenge on interaction with the site, and will answer
+   it.  Clients SHOULD send a signoff request before time seconds from
+   receiving this response.
+
    Each credential type MUST define the challenge fields that partition
    cached Credentials, or state that its Credentials are not cacheable.
 
@@ -321,7 +340,20 @@ Table of Contents
    recorded NoUpdate.  Otherwise it answers 404 without Mole-Credential,
    whether or not a record exists.
 
-6.5.  Status Codes
+6.5.  Signoff
+
+   A Client MAY send a POST with empty content to the Redeem & Issue
+   endpoint it stored with the Credential:
+
+   Authorization: Mole signoff-0001="<recovery-handle>"
+
+   A MOLE Signoff is different from Recovery in that it implies a future
+   challenge will be honored with presentation.  Servers SHOULD send
+   back an updated credential summarizing the impact of behavior
+   observed based on whatever session mechanism they have, and
+   invalidate the clearence for that session.
+
+6.6.  Status Codes
 
    +===========================+====================+=================+
    | Outcome                   | Status             | Mole-Credential |
@@ -414,8 +446,11 @@ Table of Contents
               <https://www.rfc-editor.org/rfc/rfc9110>.
 
    [PROTOCOLS]
-              "MOLE Protocols", n.d., <https://datatracker.ietf.org/doc/
-              draft-jms-mole-protocols/00/>.
+              Schlesinger, S., Jackson, D., and T. Meunier, "MOLE
+              Protocols", Work in Progress, Internet-Draft, draft-jms-
+              mole-protocols-01, 2 November 2026,
+              <https://datatracker.ietf.org/doc/html/draft-jms-mole-
+              protocols-01>.
 
    [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
               Requirement Levels", BCP 14, RFC 2119,
@@ -435,6 +470,26 @@ Table of Contents
 Acknowledgments
 
    TODO acknowledge.
+
+Changelog
+
+   draft-jms-mole-http-transport-01
+
+   *  Select protocol types in parameter names and carry type-specific
+      payloads directly, removing the outer message wrappers.
+
+   *  Separate endorsement redemption from credential issuance
+      parameters and send Redeem & Issue to the configured endpoint.
+
+   *  Add recovery by handle and define status codes for fresh
+      presentations, duplicates, and recovery.  Distinguish an empty
+      update from a missing response.
+
+   *  Specify parameter validation, canonical base64url, caching, and
+      CORS rules.
+
+   *  Support batched EC-IHAT grants and require a media type parameter
+      identifying the endorsement type.
 
 Authors' Addresses
 
