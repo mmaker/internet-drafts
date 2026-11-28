@@ -2962,16 +2962,14 @@ members and skips entries of unknown types.<a href="#section-6-5" class="pilcrow
 publishes one epoch's policy and rows in Anchor Set order (<span>[<a href="#EC-IHAT" class="cite xref">EC-IHAT</a>]</span>).
 All Anchors in the entry share <code>ctx_iss</code>. The Client checks the policy's
 validity interval before redemption.<a href="#section-6-6" class="pilcrow">¶</a></p>
-<p id="section-6-7">TODO: specify the Anchor key registration exchange, its <code>registration</code>
-string, and the policy's <code>moderator_id</code> and <code>epoch</code> values.<a href="#section-6-7" class="pilcrow">¶</a></p>
-<p id="section-6-8">EC-ACT nullifiers <span class="bcp14">MUST</span> remain recorded while their credential context is
+<p id="section-6-7">EC-ACT nullifiers <span class="bcp14">MUST</span> remain recorded while their credential context is
 accepted for their key. A Moderator that publishes different configurations
-to different Clients partitions them (<span>[<a href="#ARCHITECTURE" class="cite xref">ARCHITECTURE</a>]</span>).<a href="#section-6-8" class="pilcrow">¶</a></p>
-<p id="section-6-9">The serialization, for instance JSON or CBOR, is to be defined with the
+to different Clients partitions them (<span>[<a href="#ARCHITECTURE" class="cite xref">ARCHITECTURE</a>]</span>).<a href="#section-6-7" class="pilcrow">¶</a></p>
+<p id="section-6-8">The serialization, for instance JSON or CBOR, is to be defined with the
 configuration's authentication and consistency checks. In JSON, <code>bstr</code>
-values are unpadded base64url strings.<a href="#section-6-9" class="pilcrow">¶</a></p>
-<p id="section-6-10">TODO: define how a Client discovers the configuration URI, and the
-configuration media type, together with the serialization.<a href="#section-6-10" class="pilcrow">¶</a></p>
+values are unpadded base64url strings.<a href="#section-6-8" class="pilcrow">¶</a></p>
+<p id="section-6-9">TODO: define how a Client discovers the configuration URI, and the
+configuration media type, together with the serialization.<a href="#section-6-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="privacy-considerations">

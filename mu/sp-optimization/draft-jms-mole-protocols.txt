@@ -1341,9 +1341,6 @@ FinalizeUpdate(presentation_state, update, configuration)
    ([EC-IHAT]).  All Anchors in the entry share ctx_iss.  The Client
    checks the policy's validity interval before redemption.
 
-   TODO: specify the Anchor key registration exchange, its registration
-   string, and the policy's moderator_id and epoch values.
-
    EC-ACT nullifiers MUST remain recorded while their credential context
    is accepted for their key.  A Moderator that publishes different
    configurations to different Clients partitions them ([ARCHITECTURE]).
