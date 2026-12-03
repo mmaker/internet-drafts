@@ -5,10 +5,10 @@
 Network Working Group                                     S. Schlesinger
 Internet-Draft                                                Google LLC
 Intended status: Informational                                   W. Ladd
-Expires: 1 June 2027                                 Akamai Technologies
+Expires: 6 June 2027                                 Akamai Technologies
                                                              D. I. Mohan
                                          Georgia Institute of Technology
-                                                        28 November 2026
+                                                         3 December 2026
 
 
                 EC-IHAT: Issuer-Hiding Anonymous Tokens
@@ -55,7 +55,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 1 June 2027.
+   This Internet-Draft will expire on 6 June 2027.
 
 Copyright Notice
 
@@ -1779,9 +1779,6 @@ Table of Contents
      Element commitment_keys<V>;
      Scalar openings<V>;
    } Redemption;
-
-   The response field is the serialized third message of the branch
-   proof, Scalar.serialize([response]) in Section 5.4 of [SIGMA].
 
    shown_endorsement uses the Endorsement structure of Section 5.6.2,
    with s carrying s_hat, but is rerandomized such that it verifies

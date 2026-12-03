@@ -1052,11 +1052,11 @@ svg {
 <thead><tr>
 <td class="left">Internet-Draft</td>
 <td class="center">EC-IHAT</td>
-<td class="right">November 2026</td>
+<td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">Schlesinger, et al.</td>
-<td class="center">Expires 1 June 2027</td>
+<td class="center">Expires 6 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1069,12 +1069,12 @@ svg {
 <dd class="internet-draft">draft-ladd-mole-ec-ihat-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-11-28" class="published">28 November 2026</time>
+<time datetime="2026-12-03" class="published">3 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Informational</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-01">1 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-06">6 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1133,7 +1133,7 @@ encoding, and context-binding rules that both the Anchor and the Client follow.<
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 1 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 6 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -3216,16 +3216,14 @@ struct {
 } Redemption;
 </pre><a href="#section-6.5-2" class="pilcrow">¶</a>
 </div>
-<p id="section-6.5-3">The <code>response</code> field is the serialized third message of the branch proof,
-<code>Scalar.serialize([response])</code> in <span><a href="https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-sigma-protocols-04#section-5.4" class="relref">Section 5.4</a> of [<a href="#SIGMA" class="cite xref">SIGMA</a>]</span>.<a href="#section-6.5-3" class="pilcrow">¶</a></p>
-<p id="section-6.5-4"><code>shown_endorsement</code> uses the <code>Endorsement</code> structure of
+<p id="section-6.5-3"><code>shown_endorsement</code> uses the <code>Endorsement</code> structure of
 <a href="#endorsement-encoding" class="auto internal xref">Section 5.6.2</a>, with <code>s</code> carrying <code>s_hat</code>, but is rerandomized such
 that it verifies under <code>rerandomized_key</code> (<a href="#rerandomization" class="auto internal xref">Section 6.1</a>), not the
-Endorsement the Client stored, which the Client <span class="bcp14">MUST NOT</span> send.<a href="#section-6.5-4" class="pilcrow">¶</a></p>
-<p id="section-6.5-5">A Moderator deserializes a <code>Redemption</code> against its Anchor Set of <code>n</code> keys, as
+Endorsement the Client stored, which the Client <span class="bcp14">MUST NOT</span> send.<a href="#section-6.5-3" class="pilcrow">¶</a></p>
+<p id="section-6.5-4">A Moderator deserializes a <code>Redemption</code> against its Anchor Set of <code>n</code> keys, as
 in <a href="#wire" class="auto internal xref">Section 5.6</a>. It <span class="bcp14">MUST</span> raise a <code>DeserializeError</code> unless <code>commitment_keys</code> is
 <code>Depth(n) * Ne</code> bytes long and <code>openings</code> is <code>Depth(n) * Ns</code> bytes long
-(<a href="#pbvc" class="auto internal xref">Section 6.2.2</a>).<a href="#section-6.5-5" class="pilcrow">¶</a></p>
+(<a href="#pbvc" class="auto internal xref">Section 6.2.2</a>).<a href="#section-6.5-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
